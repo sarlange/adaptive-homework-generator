@@ -1,57 +1,63 @@
+import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import {
+  buildDiagnosticPrompt,
+  parseAndValidateWorksheet,
+  validateRequest,
+} from "@/lib/worksheet-schema";
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-});
+const MAX_RETRIES = 2;
 
-export async function POST(req: Request) {
+export async function POST(request: Request) {
+  let reqData;
   try {
-    const { subject, topic, grade, difficulty } = await req.json();
+    const body = await request.json();
+    reqData = validateRequest(body);
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Invalid request payload." },
+      { status: 400 }
+    );
+  }
 
-    const prompt = `
-You are an expert private tutor creating real homework.
-
-Create a complete homework assignment for a ${grade} student.
-
-Subject: ${subject}
-Topic: ${topic}
-Difficulty: ${difficulty}/5
-
-Requirements:
-- Create 10 original practice problems.
-- Include worked solutions.
-- Include answer key.
-- Include common mistakes.
-- Include tutor notes.
-- Make the assignment realistic and usable.
-- Use Markdown and LaTeX when needed.
-
-Format:
-# Homework Assignment
-## Student Practice
-## Step-by-Step Solutions
-## Answer Key
-## Common Mistakes
-## Tutor Notes
-`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-1.5-flash-8b",
-      contents: prompt,
-    });
-
-    return Response.json({
-      assignment: response.text,
-    });
-  } catch (error) {
-    console.error(error);
-
-    return Response.json(
-      {
-        error:
-          "The AI model is temporarily busy. Please wait a moment and try again.",
-      },
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Server is missing GEMINI_API_KEY. Add it to .env.local and restart." },
       { status: 500 }
     );
   }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const prompt = buildDiagnosticPrompt(reqData);
+
+  let lastError = "Unknown generation error.";
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.4,
+        },
+      });
+      const rawText = response.text ?? "";
+      const worksheet = parseAndValidateWorksheet(rawText, reqData.questionCount);
+      return NextResponse.json({
+        worksheet,
+        meta: {
+          attempts: attempt + 1,
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return NextResponse.json(
+    { error: `Failed to generate a valid worksheet after ${MAX_RETRIES + 1} attempts: ${lastError}` },
+    { status: 502 }
+  );
 }

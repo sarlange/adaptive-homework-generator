@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Adaptive Homework Generator
 
-## Getting Started
+An AI-assisted tutoring tool built with Next.js, TypeScript, and the Gemini API that converts a tutor's diagnostic observations into scaffolded, personalized practice worksheets with a required human review stage before assignment.
 
-First, run the development server:
+## The Problem
+Creating individualized homework after a 1-on-1 tutoring session takes significant manual prep time, while generic worksheet banks rarely isolate a student's exact misconception. This system translates brief tutor observations into targeted, progressively scaffolded practice sets without removing the tutor from the quality-control loop.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## How It Works
+```text
+Tutor diagnostic observations (subject, topic, difficulty, error pattern)
+  -> Request validation & structured prompt builder
+  -> Gemini API (JSON response mode + automatic retry & schema validation)
+  -> Scaffolded worksheet + answer key
+  -> Tutor review & inline edit stage (edit/remove questions, toggle key, print/PDF)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Example Workflow
+**Diagnostic Observation (fictional student):**
+> Student correctly solves one-step equations but distributes negative signs incorrectly across parentheses (e.g., turns `-2(x - 3)` into `-2x - 6`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Generated Scaffold Progression:**
+1. Isolated distributive property with positive and negative terms
+2. Negative coefficients outside parentheses
+3. Full multi-step linear equations combining distribution and like terms
+4. Mixed diagnostic check problem
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Key Features
+* **Structured Gemini Pipeline:** Enforces strict JSON output matching a validated TypeScript schema, with automatic retry handling for malformed responses.
+* **Human-in-the-Loop Review:** Tutors can edit prompts, hints, and answers inline, remove questions, and toggle the answer key before printing or exporting to PDF.
+* **Privacy by Design:** Prompts explicitly prohibit student PII, and local generation history stores anonymized worksheet IDs only.
+* **Unit-Tested Validation:** Deterministic Vitest suite covering input sanitization, schema parsing, and error handling.
 
-## Learn More
+## Tech Stack
+* **Framework:** Next.js (App Router), React, TypeScript, Tailwind CSS
+* **AI Integration:** Google Gemini API (`@google/genai`)
+* **Testing:** Vitest
 
-To learn more about Next.js, take a look at the following resources:
+## How to Run Locally
+```bash
+git clone https://github.com/sarlange/adaptive-homework-generator.git
+cd adaptive-homework-generator
+npm install
+cp .env.example .env.local
+# Add your GEMINI_API_KEY to .env.local
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run the validation test suite:
+```bash
+npm test
+```
